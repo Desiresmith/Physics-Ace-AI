@@ -1,0 +1,59 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Document {
+  id        String   @id @default(uuid())
+  name      String
+  content   String
+  chunks    Chunk[]
+  createdAt DateTime @default(now())
+}
+
+model Chunk {
+  id         String   @id @default(uuid())
+  content    String
+  embedding  String
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  pageNumber Int?
+  createdAt  DateTime @default(now())
+}
+
+model Flashcard {
+  id         String   @id @default(uuid())
+  front      String
+  back       String
+  topic      String
+  difficulty String   @default("medium")
+  bookmarked Boolean  @default(false)
+  known      Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+model QuizResult {
+  id           String   @id @default(uuid())
+  score        Int
+  total        Int
+  topic        String
+  difficulty   String
+  timeTaken    Int
+  createdAt    DateTime @default(now())
+}
+
+model Progress {
+  id              String   @id @default(uuid())
+  questionsAnswered Int    @default(0)
+  correctAnswers  Int      @default(0)
+  studyTimeMinutes Int     @default(0)
+  xpPoints        Int      @default(0)
+  level           Int      @default(1)
+  streak          Int      @default(0)
+  lastStudied     DateTime @default(now())
+  createdAt       DateTime @default(now())
+}

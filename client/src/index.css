@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --gradient-from: #4f46e5;
+    --gradient-to: #7c3aed;
+  }
+  
+  body {
+    @apply antialiased bg-gray-950 text-white;
+  }
+}
+
+@layer components {
+  .glass {
+    @apply bg-white/10 backdrop-blur-md border border-white/20;
+  }
+  
+  .glass-dark {
+    @apply bg-gray-900/50 backdrop-blur-md border border-white/10;
+  }
+
+  .card {
+    @apply rounded-2xl p-6 shadow-xl;
+  }
+
+  .gradient-text {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400;
+  }
+
+  .btn-primary {
+    @apply px-6 py-3 rounded-xl font-semibold bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white transition-all duration-200 shadow-lg hover:shadow-indigo-500/25 hover:scale-105 active:scale-95;
+  }
+
+  .btn-secondary {
+    @apply px-6 py-3 rounded-xl font-semibold bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-all duration-200;
+  }
+
+  .input-field {
+    @apply w-full px-4 py-3 rounded-xl bg-white/5 border border-white/20 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 transition-all;
+  }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { @apply bg-indigo-500/30 rounded-full; }
+::-webkit-scrollbar-thumb:hover { @apply bg-indigo-500/60; }
+
+/* Prose styling for markdown */
+.prose-physics h1, .prose-physics h2, .prose-physics h3 {
+  @apply font-bold text-indigo-300 mb-3 mt-4;
+}
+.prose-physics p { @apply mb-3 text-gray-200 leading-relaxed; }
+.prose-physics ul, .prose-physics ol { @apply mb-3 pl-5 text-gray-200; }
+.prose-physics li { @apply mb-1; }
+.prose-physics code { @apply bg-indigo-950/50 text-indigo-300 px-1.5 py-0.5 rounded text-sm; }
+.prose-physics pre { @apply bg-gray-950 p-4 rounded-xl overflow-x-auto mb-4; }
+.prose-physics blockquote { @apply border-l-4 border-indigo-500 pl-4 italic text-gray-300; }
+.prose-physics strong { @apply text-white font-semibold; }
+.prose-physics a { @apply text-indigo-400 hover:text-indigo-300; }
+
+/* Flashcard flip */
+.flip-card { perspective: 1000px; }
+.flip-card-inner { transition: transform 0.6s; transform-style: preserve-3d; }
+.flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+.flip-card-front, .flip-card-back { backface-visibility: hidden; }
+.flip-card-back { transform: rotateY(180deg); }
+
+/* Animations */
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-slide-in { animation: slideIn 0.4s ease-out; }
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-fade-in { animation: fadeIn 0.3s ease-out; }
+
+@keyframes confetti-fall {
+  0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
+.confetti { animation: confetti-fall 3s linear forwards; }
