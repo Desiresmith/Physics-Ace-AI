@@ -46,20 +46,27 @@ async function preloadTextbook() {
 
   const existing = await prisma.document.findFirst({ where: { name: 'PHY 132 - Electricity, Magnetism and Modern Physics' } });
   if (existing) {
-    console.log('✅ Textbook already indexed in database, loading into vector store...');
     const chunks = await prisma.chunk.findMany({ where: { documentId: existing.id } });
-    for (const chunk of chunks) {
-      const embedding = JSON.parse(chunk.embedding) as number[];
-      vectorStore.addChunk(chunk.id, chunk.content, embedding, chunk.documentId, chunk.pageNumber || 0);
+    if (chunks.length > 0) {
+      console.log('✅ Textbook already indexed, loading into vector store...');
+      for (const chunk of chunks) {
+        const embedding = JSON.parse(chunk.embedding) as number[];
+        vectorStore.addChunk(chunk.id, chunk.content, embedding, chunk.documentId, chunk.pageNumber || 0);
+      }
+      console.log(`✅ Loaded ${chunks.length} chunks into vector store.`);
+      return;
     }
-    console.log(`✅ Loaded ${chunks.length} chunks into vector store.`);
-    return;
+    // Stale record with no chunks - delete and re-index
+    await prisma.document.delete({ where: { id: existing.id } });
   }
 
-  console.log('📚 Pre-loading physics textbook...');
+  console.log('📚 Pre-loading physics textbook (this takes ~1 min on first run)...');
   try {
     const fileBuffer = fs.readFileSync(textbookPath);
-    const { text, chunks } = await parsePDF(fileBuffer);
+    const { text, chunks: allChunks } = await parsePDF(fileBuffer);
+
+    // Use only first 60 chunks to stay within quota limits
+    const chunks = allChunks.slice(0, 60);
 
     const doc = await prisma.document.create({
       data: { name: 'PHY 132 - Electricity, Magnetism and Modern Physics', content: text.slice(0, 5000) }
@@ -81,8 +88,12 @@ async function preloadTextbook() {
     }
 
     console.log(`✅ Textbook indexed: ${embedded.length} chunks created.`);
-  } catch (err) {
-    console.error('Error preloading textbook:', err);
+  } catch (err: any) {
+    if (err?.status === 429) {
+      console.warn('⚠️  OpenAI quota exceeded — textbook not indexed. Add credits at https://platform.openai.com/account/billing. App still runs; AI features need credits.');
+    } else {
+      console.error('Error preloading textbook:', err?.message || err);
+    }
   }
 }
 
