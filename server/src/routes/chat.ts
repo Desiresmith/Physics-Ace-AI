@@ -13,16 +13,17 @@ router.post('/', async (req, res) => {
 
     const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
     let context = '';
+    let contextChunks: { content: string; page: number; score: number }[] = [];
 
     if (lastUserMsg && vectorStore.count() > 0) {
-      const results = vectorStore.searchByText(lastUserMsg.content, 6);
-      context = results.map((r, i) => `[Source ${i + 1}, Page ~${r.page}]:\n${r.content}`).join('\n\n');
+      contextChunks = vectorStore.searchByText(lastUserMsg.content, 6);
+      context = contextChunks.map((r, i) => `[Source ${i + 1}, Page ~${r.page}]:\n${r.content}`).join('\n\n');
     }
 
-    const reply = await chatWithContext(messages, context);
+    const reply = await chatWithContext(messages, context, contextChunks);
     res.json({ reply, contextUsed: context.length > 0 });
   } catch (err: any) {
-    console.error('Chat error:', err);
+    console.error('Chat error:', err?.message);
     res.status(500).json({ error: err.message || 'Chat failed' });
   }
 });
