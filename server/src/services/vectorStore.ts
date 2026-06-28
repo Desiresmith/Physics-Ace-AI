@@ -1,41 +1,37 @@
+import { keywordSimilarity } from './ai';
+
 interface ChunkEntry {
   id: string;
   content: string;
-  embedding: number[];
   documentId: string;
   page: number;
-}
-
-function cosineSimilarity(a: number[], b: number[]): number {
-  if (a.length !== b.length) return 0;
-  let dot = 0, normA = 0, normB = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    normA += a[i] * a[i];
-    normB += b[i] * b[i];
-  }
-  if (normA === 0 || normB === 0) return 0;
-  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
 class VectorStore {
   private chunks: ChunkEntry[] = [];
 
-  addChunk(id: string, content: string, embedding: number[], documentId: string, page: number) {
-    this.chunks.push({ id, content, embedding, documentId, page });
+  addChunk(id: string, content: string, _embedding: number[], documentId: string, page: number) {
+    this.chunks.push({ id, content, documentId, page });
   }
 
-  search(queryEmbedding: number[], topK: number = 5): { content: string; page: number; score: number }[] {
+  search(query: string | number[], topK: number = 6): { content: string; page: number; score: number }[] {
     if (this.chunks.length === 0) return [];
+
+    const queryStr = typeof query === 'string' ? query : '';
+    if (!queryStr) return this.chunks.slice(0, topK).map(c => ({ content: c.content, page: c.page, score: 1 }));
 
     const scored = this.chunks.map(chunk => ({
       content: chunk.content,
       page: chunk.page,
-      score: cosineSimilarity(queryEmbedding, chunk.embedding)
+      score: keywordSimilarity(queryStr, chunk.content)
     }));
 
     scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, topK).filter(s => s.score > 0.3);
+    return scored.slice(0, topK).filter(s => s.score > 0);
+  }
+
+  searchByText(query: string, topK: number = 6): { content: string; page: number; score: number }[] {
+    return this.search(query, topK);
   }
 
   getAll(): { content: string; page: number }[] {

@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { embedText, generateQuiz } from '../services/ai';
+import { generateQuiz } from '../services/ai';
 import { vectorStore } from '../services/vectorStore';
 import { prisma } from '../index';
 
 const router = Router();
 
 const TOPICS = [
-  'Electric Charge and Force', 'Gauss\'s Law', 'Electric Potential',
+  'Electric Charge and Force', "Gauss's Law", 'Electric Potential',
   'Capacitors and Dielectrics', 'Electric Current', 'DC Circuits',
   'Magnetic Field', 'Electromagnetic Induction', 'AC Circuits',
   'Modern Physics', 'Photoelectric Effect', 'Nuclear Physics'
@@ -20,8 +20,7 @@ router.post('/generate', async (req, res) => {
 
     let context = '';
     if (vectorStore.count() > 0) {
-      const queryEmbedding = await embedText(`${topic} physics questions`);
-      const results = vectorStore.search(queryEmbedding, 8);
+      const results = vectorStore.searchByText(`${topic} physics`, 8);
       context = results.map(r => r.content).join('\n\n');
     }
 
@@ -39,7 +38,6 @@ router.post('/result', async (req, res) => {
     const result = await prisma.quizResult.create({
       data: { score, total, topic, difficulty, timeTaken: timeTaken || 0 }
     });
-
     await prisma.progress.updateMany({
       data: {
         questionsAnswered: { increment: total },
@@ -47,7 +45,6 @@ router.post('/result', async (req, res) => {
         xpPoints: { increment: Math.round(score * 10) },
       }
     });
-
     res.json({ result });
   } catch (err: any) {
     res.status(500).json({ error: err.message });

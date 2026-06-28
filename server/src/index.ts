@@ -40,76 +40,70 @@ app.get('/api/health', (_, res) => res.json({ status: 'ok', message: 'PhysicsAce
 async function preloadTextbook() {
   const textbookPath = path.join(__dirname, '../physics_textbook.pdf');
   if (!fs.existsSync(textbookPath)) {
-    console.log('No textbook found to preload.');
+    console.log('No textbook PDF found.');
     return;
   }
 
-  const existing = await prisma.document.findFirst({ where: { name: 'PHY 132 - Electricity, Magnetism and Modern Physics' } });
+  // Load existing chunks from DB into memory (no API calls needed)
+  const existing = await prisma.document.findFirst({
+    where: { name: 'PHY 132 - Electricity, Magnetism and Modern Physics' }
+  });
+
   if (existing) {
     const chunks = await prisma.chunk.findMany({ where: { documentId: existing.id } });
     if (chunks.length > 0) {
-      console.log('✅ Textbook already indexed, loading into vector store...');
       for (const chunk of chunks) {
-        const embedding = JSON.parse(chunk.embedding) as number[];
-        vectorStore.addChunk(chunk.id, chunk.content, embedding, chunk.documentId, chunk.pageNumber || 0);
+        vectorStore.addChunk(chunk.id, chunk.content, [], chunk.documentId, chunk.pageNumber || 0);
       }
-      console.log(`✅ Loaded ${chunks.length} chunks into vector store.`);
+      console.log(`✅ Loaded ${chunks.length} textbook chunks into memory.`);
       return;
     }
-    // Stale record with no chunks - delete and re-index
     await prisma.document.delete({ where: { id: existing.id } });
   }
 
-  console.log('📚 Pre-loading physics textbook (this takes ~1 min on first run)...');
+  // First run: parse PDF and store chunks (no embedding API needed)
+  console.log('📚 Indexing PHY 132 textbook (first run, no API calls needed)...');
   try {
     const fileBuffer = fs.readFileSync(textbookPath);
-    const { text, chunks: allChunks } = await parsePDF(fileBuffer);
-
-    // Use only first 60 chunks to stay within quota limits
-    const chunks = allChunks.slice(0, 60);
+    const { text, chunks } = await parsePDF(fileBuffer);
 
     const doc = await prisma.document.create({
       data: { name: 'PHY 132 - Electricity, Magnetism and Modern Physics', content: text.slice(0, 5000) }
     });
 
-    const { embedChunks } = await import('./services/ai');
-    const embedded = await embedChunks(chunks);
-
-    for (const item of embedded) {
-      const chunk = await prisma.chunk.create({
+    // Store ALL chunks — keyword search doesn't need embeddings
+    let stored = 0;
+    for (const chunk of chunks) {
+      const saved = await prisma.chunk.create({
         data: {
-          content: item.text,
-          embedding: JSON.stringify(item.embedding),
+          content: chunk.text,
+          embedding: '[]',
           documentId: doc.id,
-          pageNumber: item.page
+          pageNumber: chunk.page
         }
       });
-      vectorStore.addChunk(chunk.id, item.text, item.embedding, doc.id, item.page);
+      vectorStore.addChunk(saved.id, chunk.text, [], doc.id, chunk.page);
+      stored++;
     }
-
-    console.log(`✅ Textbook indexed: ${embedded.length} chunks created.`);
+    console.log(`✅ Textbook indexed: ${stored} chunks stored. No API calls used!`);
   } catch (err: any) {
-    if (err?.status === 429) {
-      console.warn('⚠️  OpenAI quota exceeded — textbook not indexed. Add credits at https://platform.openai.com/account/billing. App still runs; AI features need credits.');
-    } else {
-      console.error('Error preloading textbook:', err?.message || err);
-    }
+    console.error('Error indexing textbook:', err?.message || err);
   }
 }
 
 async function main() {
   await prisma.$connect();
 
-  let progress = await prisma.progress.findFirst();
-  if (!progress) {
-    await prisma.progress.create({ data: {} });
-  }
+  const progress = await prisma.progress.findFirst();
+  if (!progress) await prisma.progress.create({ data: {} });
 
-  await preloadTextbook();
-
+  // Start server immediately, then index in background
   app.listen(PORT, 'localhost', () => {
-    console.log(`🚀 PhysicsAce AI Server running on http://localhost:${PORT}`);
+    console.log(`🚀 PhysicsAce AI running on http://localhost:${PORT}`);
   });
+
+  // Index textbook after server starts (non-blocking)
+  preloadTextbook().catch(console.error);
 }
 
 main().catch(console.error);

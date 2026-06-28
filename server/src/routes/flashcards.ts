@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { embedText, generateFlashcards } from '../services/ai';
+import { generateFlashcards } from '../services/ai';
 import { vectorStore } from '../services/vectorStore';
 import { prisma } from '../index';
 
@@ -20,13 +20,11 @@ router.post('/generate', async (req, res) => {
 
     let context = '';
     if (vectorStore.count() > 0) {
-      const queryEmbedding = await embedText(topic);
-      const results = vectorStore.search(queryEmbedding, 8);
+      const results = vectorStore.searchByText(topic, 8);
       context = results.map(r => r.content).join('\n\n');
     }
 
     const cards = await generateFlashcards(topic, Math.min(count, 20), context);
-
     const saved = await Promise.all(
       cards.map(card =>
         prisma.flashcard.create({
@@ -39,7 +37,6 @@ router.post('/generate', async (req, res) => {
         })
       )
     );
-
     res.json({ flashcards: saved });
   } catch (err: any) {
     console.error('Flashcard gen error:', err);
@@ -49,10 +46,7 @@ router.post('/generate', async (req, res) => {
 
 router.patch('/:id', async (req, res) => {
   try {
-    const updated = await prisma.flashcard.update({
-      where: { id: req.params.id },
-      data: req.body
-    });
+    const updated = await prisma.flashcard.update({ where: { id: req.params.id }, data: req.body });
     res.json({ flashcard: updated });
   } catch (err: any) {
     res.status(500).json({ error: err.message });

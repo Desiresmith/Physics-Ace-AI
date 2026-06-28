@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { embedText, chatWithContext } from '../services/ai';
+import { chatWithContext } from '../services/ai';
 import { vectorStore } from '../services/vectorStore';
 
 const router = Router();
@@ -15,9 +15,8 @@ router.post('/', async (req, res) => {
     let context = '';
 
     if (lastUserMsg && vectorStore.count() > 0) {
-      const queryEmbedding = await embedText(lastUserMsg.content);
-      const results = vectorStore.search(queryEmbedding, 6);
-      context = results.map((r, i) => `[Source ${i + 1}, Page ${r.page}]:\n${r.content}`).join('\n\n');
+      const results = vectorStore.searchByText(lastUserMsg.content, 6);
+      context = results.map((r, i) => `[Source ${i + 1}, Page ~${r.page}]:\n${r.content}`).join('\n\n');
     }
 
     const reply = await chatWithContext(messages, context);

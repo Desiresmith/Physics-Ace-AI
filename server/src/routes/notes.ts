@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { embedText, generateSmartNotes, generateStudyPlan } from '../services/ai';
+import { generateSmartNotes, generateStudyPlan } from '../services/ai';
 import { vectorStore } from '../services/vectorStore';
 
 const router = Router();
@@ -10,8 +10,7 @@ router.post('/generate', async (req, res) => {
 
     let context = '';
     if (vectorStore.count() > 0) {
-      const queryEmbedding = await embedText(topic);
-      const results = vectorStore.search(queryEmbedding, 8);
+      const results = vectorStore.searchByText(topic, 8);
       context = results.map(r => r.content).join('\n\n');
     }
 
@@ -29,8 +28,8 @@ router.post('/study-plan', async (req, res) => {
 
     let context = '';
     if (vectorStore.count() > 0) {
-      const allChunks = vectorStore.getAll();
-      context = allChunks.slice(0, 10).map(c => c.content).join('\n\n');
+      const all = vectorStore.getAll();
+      context = all.slice(0, 10).map(c => c.content).join('\n\n');
     }
 
     const plan = await generateStudyPlan(duration, weakTopics, context);
